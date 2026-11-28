@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+*.egg-info/
+dist/
+build/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Ortam
+.env
+*.env
+
+# IDE
+.vscode/
+.idea/
+
+# Ham veri (buyuk dosya, git-lfs veya manuel paylasim)
+data/churn_prediction.csv
+
+# data/processed/ kasitli olarak takip ediliyor (train.csv, test.csv, churn_clean.csv)
+# Eger buyukse asagidaki satiri activate edin:
+# data/processed/
+
+# Model ciktilari / agir dosyalar
+*.pkl
+*.joblib
+*.h5
+*.pt
+
+# OS
+.DS_Store
+Thumbs.db
