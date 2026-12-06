@@ -8,6 +8,7 @@ from sklearn.metrics import (
     confusion_matrix,
     f1_score,
     precision_recall_curve,
+    precision_score,
     recall_score,
 )
 from sklearn.model_selection import StratifiedKFold, cross_val_predict, cross_validate
@@ -70,6 +71,52 @@ def cv_summary(pipeline, X_train, y_train) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# Seçilen eşikte OOF ve kat bazlı özet
+# ---------------------------------------------------------------------------
+def threshold_summary(y_train, oof, thr: float) -> dict:
+    """
+    Verilen karar eşiği (thr) için havuzlanmış OOF ve kat bazlı metrik özetini döndürür.
+    """
+    y = np.asarray(y_train)
+    oof_arr = np.asarray(oof)
+    pred = (oof_arr >= thr).astype(int)
+
+    cm = [[int(v) for v in row] for row in confusion_matrix(y, pred)]
+    pooled = {
+        "precision":        float(precision_score(y, pred, zero_division=0)),
+        "recall":           float(recall_score(y, pred, zero_division=0)),
+        "f1":               float(f1_score(y, pred, zero_division=0)),
+        "confusion_matrix": cm,
+    }
+
+    fold_scores = {
+        "precision":         [],
+        "recall":            [],
+        "f1":                [],
+        "average_precision": [],
+    }
+    for _, idx in CV.split(np.zeros(len(y)), y):
+        y_fold = y[idx]
+        oof_fold = oof_arr[idx]
+        pred_fold = (oof_fold >= thr).astype(int)
+        fold_scores["precision"].append(float(precision_score(y_fold, pred_fold, zero_division=0)))
+        fold_scores["recall"].append(float(recall_score(y_fold, pred_fold, zero_division=0)))
+        fold_scores["f1"].append(float(f1_score(y_fold, pred_fold, zero_division=0)))
+        fold_scores["average_precision"].append(float(average_precision_score(y_fold, oof_fold)))
+
+    folds = {}
+    for metric, vals in fold_scores.items():
+        folds[f"{metric}_mean"] = float(np.mean(vals))
+        folds[f"{metric}_std"]  = float(np.std(vals))
+
+    return {
+        "threshold": float(thr),
+        "pooled":    pooled,
+        "folds":     folds,
+    }
+
+
+# ---------------------------------------------------------------------------
 # Test seti değerlendirmesi (TEK SEFER çağrılır)
 # ---------------------------------------------------------------------------
 def test_report(pipeline, X_test, y_test, threshold: float) -> dict:
@@ -81,12 +128,14 @@ def test_report(pipeline, X_test, y_test, threshold: float) -> dict:
     pred  = (proba >= threshold).astype(int)
 
     pr_auc = float(average_precision_score(y_test, proba))
+    prec   = float(precision_score(y_test, pred, zero_division=0))
     rec    = float(recall_score(y_test, pred))
     f1     = float(f1_score(y_test, pred))
     cm     = confusion_matrix(y_test, pred).tolist()
 
     return {
         "pr_auc":           pr_auc,
+        "precision":        prec,
         "recall":           rec,
         "f1":               f1,
         "confusion_matrix": cm,
@@ -108,6 +157,7 @@ def subgroup_report(y_test, pred, gender: pd.Series, age: pd.Series) -> pd.DataF
         bins=[0, 30, 45, 60, 200],
         labels=["≤30", "31-45", "46-60", "60+"],
     )
+    age_group = age_group.cat.add_categories("Bilinmiyor").fillna("Bilinmiyor")
 
     df = pd.DataFrame({
         "y_true":    y_test.values,
