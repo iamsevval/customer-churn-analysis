@@ -3,7 +3,7 @@ from pathlib import Path
 import pandas as pd
 from sklearn.model_selection import train_test_split
 
-DATA_PATH = Path("data") / "churn_prediction.csv"
+DATA_PATH = Path(__file__).resolve().parent.parent / "data" / "churn_prediction.csv"
 RANDOM_STATE = 42
 
 

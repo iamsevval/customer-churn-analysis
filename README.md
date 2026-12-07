@@ -55,6 +55,29 @@ Bu betik `data/processed/` dosyalarını ve `data_notes.md`'yi yeniden üretir.
 4. Eşik seçimi yalnızca OOF olasılıklarından yapılır (`get_oof_proba` -> `best_threshold`).
 5. Değerlendirme için `src/evaluate.py` fonksiyonları kullanılır, sonuçlar `results/{model_adi}.json`'a yazılır.
 
+## Sızıntı Ablasyonu Karar Kuralı
+(Ablasyon sonuçları görülmeden önce, 07.12.2026 tarihinde yazılmıştır.)
+
+**Senaryolar** (dört modelde aynı `build_preprocessor` bayraklarıyla):
+- **A:** Tüm öznitelikler (`include_current_month=True`, `include_days_since=True`)
+- **B:** `current_month_credit/debit/balance` hariç (`include_current_month=False`, `include_days_since=True`)
+- **C:** `days_since_last_transaction` ve eksiklik göstergesi hariç (`include_current_month=True`, `include_days_since=False`)
+- **D:** B ve C birlikte (`include_current_month=False`, `include_days_since=False`)
+
+**Protokol:** Modeller: lojistik regresyon (log), HGB, karar ağacı, rastgele orman. Hiperparametreler A senaryosunda seçilenlerle sabit tutulur, senaryo başına yeniden aranmaz. Aynı CV nesnesi (`src.evaluate.CV`), metrik CV PR-AUC kat ortalamasıdır. Test kümesi kullanılmaz.
+
+**Fark ve eşik:** $\Delta_X = \text{PR-AUC}_{\text{ort}}(A) - \text{PR-AUC}_{\text{ort}}(X)$, $X \in \{B, C, D\}$. Eşik $\tau = \max(2 \times \text{std}_A,\ 0{,}02)$; $\text{std}_A$, aynı modelin A senaryosundaki kat standart sapmasıdır (`ddof=0`). Yalnızca pozitif fark (A daha iyi) işaretlenir.
+
+**Karar:** Veri özelliği olduğu için karar modele göre değil, ortak verilir. Bir senaryo dört modelden en az birinde $\Delta_X > \tau$ ise işaretlenir:
+- **B işaretli:** `current_month_*` dört modelden de çıkarılır.
+- **C işaretli:** `days_since_last_transaction` (ve göstergesi) dört modelden de çıkarılır.
+- **Yalnızca D işaretli (B ve C tek başına değil):** İki grup birlikte çıkarılır.
+- **Hiçbiri işaretli değilse:** A kullanılır.
+
+**Raporlama:** Dört senaryonun tablosu (`ort ± std`, $\Delta$, $\tau$) işaret edilmeyenler dahil raporlanır.
+
+**Test:** Seçilen yapılandırma test kümesinde bir kez değerlendirilir. LR (log) ve HGB, bu karardan önce tam öznitelikle bir kez test edilmiştir; sonuca bakılarak model, hiperparametre ya da eşik değiştirilmemiştir. Karar A ise bu çalıştırma geçerlidir; değilse yeniden fit edilip ikinci çalıştırma yapılır ve iki çalıştırma da (`_run1`, `_run2`) raporlanır.
+
 ## Klasör yapısı
 
 - `src/`: `data.py` (yükleme ve bölme), `preprocess.py` (ön işleme), `evaluate.py` (değerlendirme)

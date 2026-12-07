@@ -24,7 +24,9 @@ def get_oof_proba(pipeline, X_train, y_train) -> np.ndarray:
     Çapraz doğrulama ile out-of-fold pozitif sınıf olasılıklarını döndürür.
     Eşik optimizasyonu ve CV özeti için kullanılır.
     """
-    return cross_val_predict(pipeline, X_train, y_train, cv=CV, method="predict_proba")[:, 1]
+    return cross_val_predict(
+        pipeline, X_train, y_train, cv=CV, method="predict_proba", n_jobs=-1
+    )[:, 1]
 
 
 # ---------------------------------------------------------------------------
@@ -52,6 +54,7 @@ def best_threshold(y_train, oof_proba) -> float:
 def cv_summary(pipeline, X_train, y_train) -> dict:
     """
     5-katlı CV'den average_precision, recall ve F1 ortalaması ± std'yi döndürür.
+    Not: recall ve F1 varsayılan 0,5 karar eşiğinde hesaplanır.
     """
     scores = cross_validate(
         pipeline,
@@ -119,62 +122,113 @@ def threshold_summary(y_train, oof, thr: float) -> dict:
 # ---------------------------------------------------------------------------
 # Test seti değerlendirmesi (TEK SEFER çağrılır)
 # ---------------------------------------------------------------------------
-def test_report(pipeline, X_test, y_test, threshold: float) -> dict:
+def test_report(
+    pipeline, X_test, y_test, threshold: float, n_boot: int = 1000, seed: int = 42
+) -> dict:
     """
     Eğitilmiş pipeline'ı test seti üzerinde değerlendirir.
     Bu fonksiyon model geliştirme sırasında DEĞİL, yalnızca final değerlendirmede çağrılır.
     """
     proba = pipeline.predict_proba(X_test)[:, 1]
-    pred  = (proba >= threshold).astype(int)
+    pred = (proba >= threshold).astype(int)
+    y = np.asarray(y_test)
 
-    pr_auc = float(average_precision_score(y_test, proba))
-    prec   = float(precision_score(y_test, pred, zero_division=0))
-    rec    = float(recall_score(y_test, pred))
-    f1     = float(f1_score(y_test, pred))
-    cm     = confusion_matrix(y_test, pred).tolist()
+    cm = confusion_matrix(y, pred)
+    tn, fp = int(cm[0, 0]), int(cm[0, 1])
+
+    rng = np.random.default_rng(seed)
+    boots = []
+    for _ in range(n_boot):
+        b = rng.integers(0, len(y), len(y))
+        if y[b].sum() > 0:
+            boots.append(average_precision_score(y[b], proba[b]))
 
     return {
-        "pr_auc":           pr_auc,
-        "precision":        prec,
-        "recall":           rec,
-        "f1":               f1,
-        "confusion_matrix": cm,
-        "threshold":        threshold,
+        "pr_auc":           float(average_precision_score(y, proba)),
+        "pr_auc_ci":        [float(np.percentile(boots, 2.5)), float(np.percentile(boots, 97.5))],
+        "precision":        float(precision_score(y, pred, zero_division=0)),
+        "recall":           float(recall_score(y, pred, zero_division=0)),
+        "f1":               float(f1_score(y, pred, zero_division=0)),
+        "fpr":              fp / (fp + tn) if (fp + tn) else None,
+        "confusion_matrix": cm.tolist(),
+        "threshold":        float(threshold),
     }
+
+
+def lift_table(y_true, proba, n_bins: int = 10) -> pd.DataFrame:
+    d = pd.DataFrame({"y": np.asarray(y_true), "p": np.asarray(proba)})
+    d = d.sort_values("p", ascending=False).reset_index(drop=True)
+    d["dilim"] = pd.qcut(d.index, n_bins, labels=range(1, n_bins + 1))
+    g = d.groupby("dilim", observed=True).agg(n=("y", "size"), churn=("y", "sum"))
+    g["churn_oranı"] = g["churn"] / g["n"]
+    g["lift"] = g["churn_oranı"] / d["y"].mean()
+    g["kümülatif_yakalama"] = g["churn"].cumsum() / d["y"].sum()
+    return g
 
 
 # ---------------------------------------------------------------------------
 # Alt grup raporu (cinsiyet & yaş grubu)
 # ---------------------------------------------------------------------------
-def subgroup_report(y_test, pred, gender: pd.Series, age: pd.Series) -> pd.DataFrame:
-    """
-    Cinsiyet ve yaş grupları için recall ve F1 hesaplar.
-    Eksik cinsiyet değerleri "Bilinmiyor" olarak etiketlenir.
-    """
-    gender = gender.fillna("Bilinmiyor")
-    age_group = pd.cut(
-        age,
-        bins=[0, 30, 45, 60, 200],
-        labels=["≤30", "31-45", "46-60", "60+"],
-    )
-    age_group = age_group.cat.add_categories("Bilinmiyor").fillna("Bilinmiyor")
+AGE_BINS = [0, 30, 45, 60, 200]
+AGE_LABELS = ["≤30", "31-45", "46-60", "60+"]
 
-    df = pd.DataFrame({
-        "y_true":    y_test.values,
-        "y_pred":    pred,
-        "gender":    gender.values,
-        "age_group": age_group.values,
-    })
 
+def _group_metrics(yt, yp):
+    tp = int(((yt == 1) & (yp == 1)).sum())
+    fn = int(((yt == 1) & (yp == 0)).sum())
+    fp = int(((yt == 0) & (yp == 1)).sum())
+    tn = int(((yt == 0) & (yp == 0)).sum())
+    rec  = tp / (tp + fn) if (tp + fn) else np.nan
+    prec = tp / (tp + fp) if (tp + fp) else np.nan
+    f1   = 2 * tp / (2 * tp + fp + fn) if (2 * tp + fp + fn) else np.nan
+    fpr  = fp / (fp + tn) if (fp + tn) else np.nan
+    return rec, prec, f1, fpr
+
+
+def subgroup_report(
+    y_test,
+    pred,
+    gender: pd.Series,
+    age: pd.Series,
+    n_boot: int = 1000,
+    seed: int = 42,
+) -> pd.DataFrame:
+    """
+    Cinsiyet ve yaş grupları için n, churn sayısı, duyarlılık, kesinlik, F1, FPR
+    ve duyarlılık/F1 için bootstrap %95 güven aralığı döndürür.
+    """
+    y_true = np.asarray(y_test)
+    y_pred = np.asarray(pred)
+    g = pd.Series(np.asarray(gender, dtype=object)).fillna("Bilinmiyor").astype(str).to_numpy()
+    ag = pd.cut(pd.Series(np.asarray(age)), bins=AGE_BINS, labels=AGE_LABELS)
+    ag = ag.cat.add_categories("Bilinmiyor").fillna("Bilinmiyor").astype(str).to_numpy()
+
+    rng = np.random.default_rng(seed)
     rows = []
-    for group_col in ["gender", "age_group"]:
-        for group_val, grp in df.groupby(group_col, observed=True):
+    for group_col, labels in [("gender", g), ("age_group", ag)]:
+        for val in pd.unique(labels):
+            idx = np.where(labels == val)[0]
+            yt, yp = y_true[idx], y_pred[idx]
+            rec, prec, f1, fpr = _group_metrics(yt, yp)
+            rec_b, f1_b = [], []
+            for _ in range(n_boot):
+                b = rng.choice(len(idx), len(idx), replace=True)
+                r_, _, f_, _ = _group_metrics(yt[b], yp[b])
+                rec_b.append(r_)
+                f1_b.append(f_)
             rows.append({
-                "group_col":  group_col,
-                "group_val":  str(group_val),
-                "n":          len(grp),
-                "recall":     float(recall_score(grp["y_true"], grp["y_pred"], zero_division=0)),
-                "f1":         float(f1_score(grp["y_true"], grp["y_pred"], zero_division=0)),
+                "group_col": group_col,
+                "group_val": str(val),
+                "n": int(len(idx)),
+                "n_churn": int(yt.sum()),
+                "recall": rec,
+                "recall_ci_low": float(np.nanpercentile(rec_b, 2.5)),
+                "recall_ci_high": float(np.nanpercentile(rec_b, 97.5)),
+                "precision": prec,
+                "f1": f1,
+                "f1_ci_low": float(np.nanpercentile(f1_b, 2.5)),
+                "f1_ci_high": float(np.nanpercentile(f1_b, 97.5)),
+                "fpr": fpr,
             })
 
     return pd.DataFrame(rows)
@@ -183,22 +237,41 @@ def subgroup_report(y_test, pred, gender: pd.Series, age: pd.Series) -> pd.DataF
 # ---------------------------------------------------------------------------
 # Sonuçları kaydet
 # ---------------------------------------------------------------------------
-def save_results(name: str, results: dict, folder: str = "results") -> Path:
+def _to_builtin(o):
+    if isinstance(o, np.integer):
+        return int(o)
+    if isinstance(o, np.floating):
+        return float(o)
+    if isinstance(o, np.ndarray):
+        return o.tolist()
+    return str(o)
+
+
+def save_results(
+    name: str, results: dict, folder: str = "results", overwrite: bool = False
+) -> Path:
     """
     Sonuçları results/{name}.json dosyasına yazar.
 
     Parameters
     ----------
-    name   : model/deney adı (örn. "logreg", "gradient_boosting")
-    results: kayıt edilecek sözlük
-    folder : hedef klasör (varsayılan: "results")
+    name     : model/deney adı (örn. "logreg", "gradient_boosting")
+    results  : kayıt edilecek sözlük
+    folder   : hedef klasör (varsayılan: "results")
+    overwrite: False iken var olan dosyanın üzerine yazmayı engeller.
     """
     out_dir = Path(folder)
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / f"{name}.json"
 
+    if out_path.exists() and not overwrite:
+        raise FileExistsError(
+            f"{out_path} zaten var. Test kümesi bir kez kullanılmalıdır; "
+            "geliştirme sırasında overwrite=True verin."
+        )
+
     with open(out_path, "w", encoding="utf-8") as f:
-        json.dump(results, f, ensure_ascii=False, indent=2)
+        json.dump(results, f, ensure_ascii=False, indent=2, default=_to_builtin)
 
     print(f"[save_results] {out_path} yazıldı.")
     return out_path

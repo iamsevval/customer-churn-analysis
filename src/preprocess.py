@@ -67,6 +67,8 @@ def build_preprocessor(
     include_current_month: bool = True,
     scale: bool = True,
     add_missing_indicators: bool = True,
+    include_days_since: bool = True,
+    rare_min_count: int = 50,
 ) -> ColumnTransformer:
     """
     Ortak ön-işleme pipeline'ını oluşturur.
@@ -81,10 +83,13 @@ def build_preprocessor(
         False → ağaç tabanlı modeller için ölçekleme atlanır.
     add_missing_indicators : bool
         True → sayısal imputer'a add_indicator=True eklenir; eksiklik göstergesi
-        sütunları üretilir. days_since_last_transaction için kritik:
-        eksik olanların churn oranı %8.85, dolu olanların %19.7 (2x fark).
+        sütunları üretilir.
         Kategorik sütunlarda eksiklik ayrı bir kategori olarak kodlanır
         (SimpleImputer yerine 'missing' token'ı ile).
+    include_days_since : bool
+        False olduğunda days_since_last_transaction ve göstergesi çıkarılır.
+    rare_min_count : int
+        city ve branch_code için RareGrouper minimum frekans eşiği.
 
     Returns
     -------
@@ -97,12 +102,10 @@ def build_preprocessor(
     numeric_steps = [
         ("imputer", SimpleImputer(strategy="median", add_indicator=False))
     ]
-
     if scale:
         numeric_steps.append(("scaler", StandardScaler()))
 
     numeric_pipe = Pipeline(numeric_steps)
-
 
     numeric_ind_steps = [
         ("imputer", SimpleImputer(
@@ -110,7 +113,6 @@ def build_preprocessor(
             add_indicator=add_missing_indicators
         ))
     ]
-
     if scale:
         numeric_ind_steps.append(("scaler", StandardScaler()))
 
@@ -133,18 +135,21 @@ def build_preprocessor(
     ])
 
     high_card_pipe = Pipeline([
-        ("rare",    RareGrouper(min_count=50)),
+        ("rare",    RareGrouper(min_count=rare_min_count)),
         ("encoder", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),
     ])
 
-    return ColumnTransformer(
-    transformers=[
+    transformers = [
         ("numeric", numeric_pipe, numeric_cols),
-        ("numeric_ind", numeric_ind_pipe, NUMERIC_IND),
         ("low_card", low_card_pipe, LOW_CARD_CAT),
         ("ordinal", ordinal_pipe, ORDINAL_CAT),
         ("high_card", high_card_pipe, HIGH_CARD_CAT),
-    ],
-    remainder="drop",
-    verbose_feature_names_out=False,
-)
+    ]
+    if include_days_since:
+        transformers.insert(1, ("numeric_ind", numeric_ind_pipe, NUMERIC_IND))
+
+    return ColumnTransformer(
+        transformers=transformers,
+        remainder="drop",
+        verbose_feature_names_out=False,
+    )
