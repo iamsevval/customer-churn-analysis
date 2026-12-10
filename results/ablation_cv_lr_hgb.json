@@ -1,0 +1,113 @@
+{
+  "scenarios": [
+    {
+      "model": "logreg_log",
+      "scenario": "A",
+      "mean": 0.6030874238967348,
+      "std": 0.015900577773493577
+    },
+    {
+      "model": "logreg_log",
+      "scenario": "B",
+      "mean": 0.5943923194612813,
+      "std": 0.018083408897298522
+    },
+    {
+      "model": "logreg_log",
+      "scenario": "C",
+      "mean": 0.6033313836996179,
+      "std": 0.014965070181866127
+    },
+    {
+      "model": "logreg_log",
+      "scenario": "D",
+      "mean": 0.5949865221152928,
+      "std": 0.017370805958427268
+    },
+    {
+      "model": "hgb",
+      "scenario": "A",
+      "mean": 0.6312163933413487,
+      "std": 0.0076104185264798205
+    },
+    {
+      "model": "hgb",
+      "scenario": "B",
+      "mean": 0.6300641602216102,
+      "std": 0.010887375447136067
+    },
+    {
+      "model": "hgb",
+      "scenario": "C",
+      "mean": 0.6307126482409235,
+      "std": 0.007198765515318588
+    },
+    {
+      "model": "hgb",
+      "scenario": "D",
+      "mean": 0.6274859969470976,
+      "std": 0.011251886626567679
+    }
+  ],
+  "deltas": [
+    {
+      "model": "hgb",
+      "scenario": "B",
+      "mean": 0.6300641602216102,
+      "std": 0.010887375447136067,
+      "delta": 0.001152233119738555,
+      "tau": 0.02,
+      "flagged": false
+    },
+    {
+      "model": "hgb",
+      "scenario": "C",
+      "mean": 0.6307126482409235,
+      "std": 0.007198765515318588,
+      "delta": 0.0005037451004251681,
+      "tau": 0.02,
+      "flagged": false
+    },
+    {
+      "model": "hgb",
+      "scenario": "D",
+      "mean": 0.6274859969470976,
+      "std": 0.011251886626567679,
+      "delta": 0.003730396394251101,
+      "tau": 0.02,
+      "flagged": false
+    },
+    {
+      "model": "logreg_log",
+      "scenario": "B",
+      "mean": 0.5943923194612813,
+      "std": 0.018083408897298522,
+      "delta": 0.008695104435453405,
+      "tau": 0.031801155546987155,
+      "flagged": false
+    },
+    {
+      "model": "logreg_log",
+      "scenario": "C",
+      "mean": 0.6033313836996179,
+      "std": 0.014965070181866127,
+      "delta": -0.00024395980288316466,
+      "tau": 0.031801155546987155,
+      "flagged": false
+    },
+    {
+      "model": "logreg_log",
+      "scenario": "D",
+      "mean": 0.5949865221152928,
+      "std": 0.017370805958427268,
+      "delta": 0.00810090178144196,
+      "tau": 0.031801155546987155,
+      "flagged": false
+    }
+  ],
+  "flagged_any_model": {
+    "B": false,
+    "C": false,
+    "D": false
+  }
+}
