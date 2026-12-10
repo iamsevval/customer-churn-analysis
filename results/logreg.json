@@ -1,0 +1,43 @@
+{
+  "params": {
+    "clf__C": 1000,
+    "clf__class_weight": null
+  },
+  "threshold": 0.2392276484286158,
+  "cv_summary_at_0.5": {
+    "average_precision_mean": 0.47590325063309596,
+    "average_precision_std": 0.013892483620181008,
+    "recall_mean": 0.08008196327751434,
+    "recall_std": 0.008420657628503928,
+    "f1_mean": 0.1445230080222825,
+    "f1_std": 0.013699498270693023
+  },
+  "cv_at_selected_threshold": {
+    "threshold": 0.2392276484286158,
+    "pooled": {
+      "precision": 0.4807073954983923,
+      "recall": 0.49738593155893535,
+      "f1": 0.4889044615743985,
+      "confusion_matrix": [
+        [
+          16236,
+          2261
+        ],
+        [
+          2115,
+          2093
+        ]
+      ]
+    },
+    "folds": {
+      "precision_mean": 0.4812800304978406,
+      "precision_std": 0.020665369260252524,
+      "recall_mean": 0.49738830314550314,
+      "recall_std": 0.012270994722952866,
+      "f1_mean": 0.48906445654374703,
+      "f1_std": 0.015115570704642927,
+      "average_precision_mean": 0.4759506196569145,
+      "average_precision_std": 0.013798865624478324
+    }
+  }
+}
