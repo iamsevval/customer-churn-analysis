@@ -1,0 +1,77 @@
+{
+  "rule": "tau = max(2*std_A, 0.02); hiperparametreler A'dan sabit; aynı CV",
+  "scenarios": [
+    {
+      "Model": "Karar Ağacı",
+      "Senaryo": "A",
+      "PR-AUC Ort": 0.5731,
+      "PR-AUC Std": 0.0102,
+      "Δ (A - X)": 0.0,
+      "τ": 0.0203,
+      "İşaret (Δ > τ)": false
+    },
+    {
+      "Model": "Karar Ağacı",
+      "Senaryo": "B",
+      "PR-AUC Ort": 0.5773,
+      "PR-AUC Std": 0.0126,
+      "Δ (A - X)": -0.0043,
+      "τ": 0.0203,
+      "İşaret (Δ > τ)": false
+    },
+    {
+      "Model": "Karar Ağacı",
+      "Senaryo": "C",
+      "PR-AUC Ort": 0.5719,
+      "PR-AUC Std": 0.0105,
+      "Δ (A - X)": 0.0011,
+      "τ": 0.0203,
+      "İşaret (Δ > τ)": false
+    },
+    {
+      "Model": "Karar Ağacı",
+      "Senaryo": "D",
+      "PR-AUC Ort": 0.5799,
+      "PR-AUC Std": 0.0125,
+      "Δ (A - X)": -0.0068,
+      "τ": 0.0203,
+      "İşaret (Δ > τ)": false
+    },
+    {
+      "Model": "Rastgele Orman",
+      "Senaryo": "A",
+      "PR-AUC Ort": 0.6241,
+      "PR-AUC Std": 0.0112,
+      "Δ (A - X)": 0.0,
+      "τ": 0.0224,
+      "İşaret (Δ > τ)": false
+    },
+    {
+      "Model": "Rastgele Orman",
+      "Senaryo": "B",
+      "PR-AUC Ort": 0.6236,
+      "PR-AUC Std": 0.0116,
+      "Δ (A - X)": 0.0004,
+      "τ": 0.0224,
+      "İşaret (Δ > τ)": false
+    },
+    {
+      "Model": "Rastgele Orman",
+      "Senaryo": "C",
+      "PR-AUC Ort": 0.6253,
+      "PR-AUC Std": 0.0112,
+      "Δ (A - X)": -0.0012,
+      "τ": 0.0224,
+      "İşaret (Δ > τ)": false
+    },
+    {
+      "Model": "Rastgele Orman",
+      "Senaryo": "D",
+      "PR-AUC Ort": 0.6256,
+      "PR-AUC Std": 0.0131,
+      "Δ (A - X)": -0.0016,
+      "τ": 0.0224,
+      "İşaret (Δ > τ)": false
+    }
+  ]
+}
