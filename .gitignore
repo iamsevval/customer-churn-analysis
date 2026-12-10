@@ -34,3 +34,4 @@ data/churn_prediction.csv
 # OS
 .DS_Store
 Thumbs.db
+figures/
